@@ -143,6 +143,23 @@ An highly experimental implementation of the algorithm using `std::simd` and up 
 
 simd-json offers three main entry points for usage:
 
+### Choosing between Values and Serde
+
+For dynamic JSON, use `BorrowedValue` if you can keep the input buffer alive
+for as long as you use the parsed value. Borrowing strings from the buffer can
+reduce allocations and copying. Use `OwnedValue` when the document must
+outlive the buffer.
+
+If you know the document's structure, `simd_json::serde::from_slice` can
+deserialize directly into your application's types. Choosing `serde_json::Value`
+as the target also incurs the cost of building that particular DOM.
+
+Numeric-heavy documents such as `canada.json` offer fewer opportunities to
+benefit from borrowing strings. Before choosing a parser, benchmark representative
+inputs with equivalent output types. Run `cargo bench --bench parse --features bench-serde`
+to compare both parsers deserializing into `serde_json::Value` alongside the
+Values API benchmarks.
+
 ### Values API
 
 The values API is a set of optimized DOM objects that allow parsed
