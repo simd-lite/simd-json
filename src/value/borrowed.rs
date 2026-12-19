@@ -25,9 +25,9 @@ mod from;
 mod serialize;
 
 use super::ObjectHasher;
+use crate::cow::Cow;
 use crate::{Buffers, prelude::*};
 use crate::{Deserializer, Node, Result};
-use crate::{cow::Cow, safer_unchecked::GetSaferUnchecked as _};
 use halfbrown::HashMap;
 use std::fmt;
 use std::ops::{Index, IndexMut};
@@ -445,16 +445,18 @@ impl<'tape, 'de> BorrowSliceDeserializer<'tape, 'de> {
     pub fn from_tape(de: &'tape [Node<'de>]) -> Self {
         Self { tape: de, idx: 0 }
     }
+    // The tape can come from safe code (`Tape` has a public field), so this
+    // uses checked indexing: a malformed tape panics instead of reading past the end.
     #[cfg_attr(not(feature = "no-inline"), inline)]
-    pub unsafe fn next_(&mut self) -> Node<'de> {
-        let r = unsafe { *self.tape.get_kinda_unchecked(self.idx) };
+    pub fn next_(&mut self) -> Node<'de> {
+        let r = self.tape[self.idx];
         self.idx += 1;
         r
     }
 
     #[cfg_attr(not(feature = "no-inline"), inline)]
     pub fn parse(&mut self) -> Value<'de> {
-        match unsafe { self.next_() } {
+        match self.next_() {
             Node::Static(s) => Value::Static(s),
             Node::String(s) => Value::from(s),
             Node::Array { len, count: _ } => self.parse_array(len),
@@ -485,7 +487,7 @@ impl<'tape, 'de> BorrowSliceDeserializer<'tape, 'de> {
         // Since we checked if it's empty we know that we at least have one
         // element so we eat this
         for _ in 0..len {
-            if let Node::String(key) = unsafe { self.next_() } {
+            if let Node::String(key) = self.next_() {
                 // Hash-backed objects (over 32 keys) dedupe, so repeated keys stay linear.
                 if len > 32 {
                     res.insert(key.into(), self.parse());
