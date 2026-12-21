@@ -141,6 +141,39 @@ impl<'de> Deserializer<'de> {
             any(target_arch = "x86_64", target_arch = "x86"),
         ))]
         let parse_str_fn = Self::parse_str_fn();
+
+        // Handle short unescaped strings before calling the selected parser.
+        #[cfg(all(
+            feature = "runtime-detection",
+            target_arch = "x86_64",
+            target_feature = "sse2"
+        ))]
+        let parse_str_fn = |input: crate::SillyWrapper<'de>,
+                            data: InputView,
+                            buffer: &mut [MaybeUninit<u8>],
+                            idx: usize| unsafe {
+            use std::arch::x86_64::{
+                _mm_cmpeq_epi8, _mm_loadu_si128, _mm_movemask_epi8, _mm_set1_epi8,
+            };
+
+            // SAFETY: Both input paths provide 64 bytes of padding. Stage 1 validated
+            // UTF-8 and checked that the string is closed.
+            let lo = _mm_loadu_si128(data.ptr.add(idx + 1).cast());
+            let hi = _mm_loadu_si128(data.ptr.add(idx + 17).cast());
+            let mask = |byte| {
+                let c = _mm_set1_epi8(byte);
+                let low = _mm_movemask_epi8(_mm_cmpeq_epi8(lo, c)).cast_unsigned();
+                low | (_mm_movemask_epi8(_mm_cmpeq_epi8(hi, c)).cast_unsigned() << 16)
+            };
+            let quotes = mask(b'"'.cast_signed());
+            // Keep only quotes before the first backslash (all quotes if there is none).
+            if quotes & mask(b'\\'.cast_signed()).wrapping_sub(1) != 0 {
+                let len = quotes.trailing_zeros() as usize;
+                let bytes = std::slice::from_raw_parts(input.input.add(idx + 1), len);
+                return Ok(std::str::from_utf8_unchecked(bytes));
+            }
+            parse_str_fn(input, data, buffer, idx)
+        };
         let res_ptr = res.as_mut_ptr();
         let stack_ptr = stack.as_mut_ptr();
 
@@ -749,6 +782,18 @@ mod test {
             crate::serde::from_slice::<bool>(&mut br#"{"0":new}"#.to_vec()),
             Err(Error::new_c(5, 'n', ErrorType::ExpectedNull))
         );
+    }
+
+    #[test]
+    fn string_boundaries() -> Result<()> {
+        for len in [0, 15, 16, 31, 32] {
+            let prefix = "a".repeat(len);
+            let mut input = format!(r#"["{prefix}","{prefix}\n"]"#).into_bytes();
+            let tape = crate::to_tape(&mut input)?;
+            assert_eq!(tape.0[1], Node::String(&prefix));
+            assert_eq!(tape.0[2], Node::String(&format!("{prefix}\n")));
+        }
+        Ok(())
     }
 
     #[test]
