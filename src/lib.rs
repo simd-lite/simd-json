@@ -213,7 +213,7 @@ pub const INPUT_PADDING: usize = SIMDINPUT_LENGTH;
 /// let message = Message::deserialize(&mut deserializer).unwrap();
 /// let tape = deserializer.into_tape().reset();
 /// assert_eq!(message.content, "hello\nworld");
-/// assert!(tape.0.is_empty()); // Ready for another input, retaining its allocation.
+/// assert!(tape.as_nodes().is_empty()); // Ready for another input, retaining its allocation.
 /// # }
 /// ```
 ///
@@ -928,10 +928,14 @@ impl<'de> Deserializer<'de> {
     }
 
     /// Gives a `Value` view of the tape in the Deserializer
+    ///
+    /// # Panics
+    ///
+    /// Panics if the tape is empty, which it can only be if it was passed to
+    /// [`Self::from_tape`] that way.
     #[must_use]
     pub fn as_value(&self) -> Value<'_, 'de> {
-        // Skip initial zero
-        Value(&self.tape)
+        Value::from_nodes(&self.tape)
     }
 
     /// Resets the Deserializer tape index to 0

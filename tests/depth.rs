@@ -152,7 +152,7 @@ fn raising_the_limit_allows_a_deep_tape() {
     let mut very_deep = nest("[", "]", 100_000);
     let tape = simd_json::to_tape_with_buffers(&mut very_deep, &mut buffers)
         .expect("tape building is iterative, depth should not matter");
-    assert_eq!(tape.0.len(), 100_000);
+    assert_eq!(tape.as_nodes().len(), 100_000);
 }
 
 /// The actual security assertion: a document at the limit must fit in the stack

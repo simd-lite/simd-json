@@ -626,20 +626,12 @@ mod test {
         assert_eq!(v, false);
     }
 
-    // A `Tape` can be built by hand, so upgrading it must not read past its end,
-    // see <https://github.com/simd-lite/simd-json/issues/499>.
+    // see <https://github.com/simd-lite/simd-json/issues/499>
     #[test]
-    #[should_panic = "index out of bounds"]
+    #[should_panic = "empty tape"]
     fn upgrade_empty_tape() {
-        let tape = crate::Tape(Vec::new());
+        let tape = crate::Tape::null().reset();
         let mut v = Value::from_tape(tape.as_value());
         let _ = v.as_array_mut();
-    }
-
-    #[test]
-    #[should_panic = "index out of bounds"]
-    fn upgrade_truncated_array_tape() {
-        let tape = crate::Tape(vec![crate::Node::Array { len: 2, count: 2 }]);
-        let _ = Value::from_tape(tape.as_value()).into_value();
     }
 }

@@ -10,15 +10,45 @@ pub mod object;
 mod trait_impls;
 #[derive(Debug)]
 /// `Tape`
-pub struct Tape<'input>(pub Vec<Node<'input>>);
+///
+/// The nodes of a tape are trusted to be well formed, so they can only be read from safe code.
+pub struct Tape<'input>(pub(crate) Vec<Node<'input>>);
 pub use array::Array;
 pub use object::Object;
 impl<'input> Tape<'input> {
+    /// Creates a tape from its nodes.
+    ///
+    /// # Safety
+    ///
+    /// `nodes` must be empty, or hold exactly one value the way the parser writes it:
+    /// `len` and `count` of every [`Node::Array`] and [`Node::Object`] must match the
+    /// nodes that follow it, and object keys must be [`Node::String`]s. The nodes are read
+    /// without bounds checks, so anything else is undefined behavior.
+    #[must_use]
+    pub unsafe fn from_nodes(nodes: Vec<Node<'input>>) -> Self {
+        Self(nodes)
+    }
+
+    /// The nodes of the tape
+    #[must_use]
+    pub fn as_nodes(&self) -> &[Node<'input>] {
+        &self.0
+    }
+
+    /// Extracts the nodes from the tape
+    #[must_use]
+    pub fn into_nodes(self) -> Vec<Node<'input>> {
+        self.0
+    }
+
     /// Turns the tape into a `Value` that can be used like a `value_trait::Value`
+    ///
+    /// # Panics
+    ///
+    /// Panics if the tape is empty, for example after [`Self::reset`].
     #[must_use]
     pub fn as_value(&self) -> Value<'_, 'input> {
-        // Skip initial zero
-        Value(&self.0)
+        Value::from_nodes(&self.0)
     }
     /// Creates an empty tape with a null element in it
     #[must_use]
@@ -58,6 +88,14 @@ impl<'input> Tape<'input> {
 pub struct Value<'tape, 'input>(pub(crate) &'tape [Node<'input>])
 where
     'input: 'tape;
+
+impl<'tape, 'input> Value<'tape, 'input> {
+    pub(crate) fn from_nodes(nodes: &'tape [Node<'input>]) -> Self {
+        // Reading a value starts at the first node without checking that there is one.
+        assert!(!nodes.is_empty(), "empty tape");
+        Self(nodes)
+    }
+}
 
 impl Value<'static, 'static> {
     const NULL_TAPE: [Node<'static>; 1] = [Node::Static(StaticNode::Null)];
