@@ -59,7 +59,7 @@ fn test_deser_to_value() {
     let original_index = d.idx;
     let original_nodes = d.tape.len();
 
-    let v = d.as_value();
+    let v = d.as_value().expect("empty tape");
 
     assert!(v.contains_key("payload"), "Failed to find payload key");
     let v = v.get("payload").expect("Can't get payload");

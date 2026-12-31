@@ -889,7 +889,7 @@ mod test {
     fn get_array_includes_last_element() -> crate::Result<()> {
         let mut input = b"{\"snot\": [1, 2, 3]}".to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let a = v.get_array("snot").expect("is an array");
         assert_eq!(a.len(), 3);
         assert_eq!(a.iter().count(), 3);
@@ -901,7 +901,7 @@ mod test {
     fn get_object_includes_last_element() -> crate::Result<()> {
         let mut input = b"{\"snot\": {\"x\": 1, \"y\": 2}}".to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let o = v.get_object("snot").expect("is an object");
         assert_eq!(o.len(), 2);
         assert_eq!(o.iter().count(), 2);
@@ -913,7 +913,7 @@ mod test {
     fn try_get_array_includes_last_element() -> crate::Result<()> {
         let mut input = b"{\"snot\": [1, 2, 3]}".to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let a = v
             .try_get_array("snot")
             .expect("is an array")
@@ -928,7 +928,7 @@ mod test {
     fn try_get_object_includes_last_element() -> crate::Result<()> {
         let mut input = b"{\"snot\": {\"x\": 1, \"y\": 2}}".to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let o = v
             .try_get_object("snot")
             .expect("is an object")

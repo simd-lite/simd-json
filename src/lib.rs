@@ -929,12 +929,11 @@ impl<'de> Deserializer<'de> {
 
     /// Gives a `Value` view of the tape in the Deserializer
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the tape is empty, which it can only be if it was passed to
-    /// [`Self::from_tape`] that way.
-    #[must_use]
-    pub fn as_value(&self) -> Value<'_, 'de> {
+    /// Returns [`ErrorType::Eof`] if the tape is empty, which it can only be if it was
+    /// passed to [`Self::from_tape`] that way.
+    pub fn as_value(&self) -> Result<Value<'_, 'de>> {
         Value::from_nodes(&self.tape)
     }
 

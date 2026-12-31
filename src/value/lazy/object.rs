@@ -149,7 +149,7 @@ mod test {
     fn get_ints() -> crate::Result<()> {
         let mut input = br#"{"snot": 1, "badger":2, "cake":3, "cookie":4}"#.to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let a = v.as_object().expect("is an object");
         assert_eq!(a.get("snot").and_then(|v| v.as_u64()), Some(1));
         assert_eq!(a.get("badger").and_then(|v| v.as_u64()), Some(2));
@@ -164,7 +164,7 @@ mod test {
         let mut input =
             br#"{"snot": 1, "badger":[2, 2.5], "cake":{"frosting": 3}, "cookie":4}"#.to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let a = v.as_object().expect("is an object");
         assert_eq!(a.get("snot").and_then(|v| v.as_u64()), Some(1));
         let badger = a.get("badger").expect("is an array");
@@ -182,7 +182,7 @@ mod test {
     fn iter_ints() -> crate::Result<()> {
         let mut input = br#"{"snot": 1, "badger":2, "cake":3, "cookie":4}"#.to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let v = v
             .as_object()
             .expect("is an object")
@@ -201,7 +201,7 @@ mod test {
     fn keys_ints() -> crate::Result<()> {
         let mut input = br#"{"snot": 1, "badger":2, "cake":3, "cookie":4}"#.to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let v = v
             .as_object()
             .expect("is an object")
@@ -216,7 +216,7 @@ mod test {
     fn values_ints() -> crate::Result<()> {
         let mut input = br#"{"snot": 1, "badger":2, "cake":3, "cookie":4}"#.to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let v = v
             .as_object()
             .expect("is an object")
@@ -232,7 +232,7 @@ mod test {
         let mut input =
             br#"{"snot": 1, "badger":[2, 2.5], "cake":{"frosting": 3}, "cookie":4}"#.to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let v = v
             .as_object()
             .expect("is an object")
@@ -255,7 +255,7 @@ mod test {
         let mut input =
             br#"{"snot": 1, "badger":[2, 2.5], "cake":{"frosting": 3}, "cookie":4}"#.to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let v = v
             .as_object()
             .expect("is an object")
@@ -271,7 +271,7 @@ mod test {
         let mut input =
             br#"{"snot": 1, "badger":[2, 2.5], "cake":{"frosting": 3}, "cookie":4}"#.to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let v = v
             .as_object()
             .expect("is an object")

@@ -10,7 +10,7 @@
 //!
 //! let mut json = br#"{"key": "value", "snot": 42}"#.to_vec();
 //! let tape = simd_json::to_tape( json.as_mut_slice()).unwrap();
-//! let value = tape.as_value();
+//! let value = tape.as_value().unwrap();
 //! let mut lazy = Value::from_tape(value);
 //!
 //! assert_eq!(lazy.get("key").unwrap(), "value");
@@ -628,10 +628,14 @@ mod test {
 
     // see <https://github.com/simd-lite/simd-json/issues/499>
     #[test]
-    #[should_panic = "empty tape"]
-    fn upgrade_empty_tape() {
+    fn empty_tape_has_no_value() {
         let tape = crate::Tape::null().reset();
-        let mut v = Value::from_tape(tape.as_value());
-        let _ = v.as_array_mut();
+        assert!(tape.as_value().is_err_and(|e| e.is_eof()));
+        #[cfg(feature = "serde_impl")]
+        assert!(
+            crate::Deserializer::from_tape(tape)
+                .as_value()
+                .is_err_and(|e| e.is_eof())
+        );
     }
 }

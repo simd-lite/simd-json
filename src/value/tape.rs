@@ -43,11 +43,11 @@ impl<'input> Tape<'input> {
 
     /// Turns the tape into a `Value` that can be used like a `value_trait::Value`
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the tape is empty, for example after [`Self::reset`].
-    #[must_use]
-    pub fn as_value(&self) -> Value<'_, 'input> {
+    /// Returns [`ErrorType::Eof`](crate::ErrorType::Eof) if the tape is empty, for example
+    /// after [`Self::reset`].
+    pub fn as_value(&self) -> crate::Result<Value<'_, 'input>> {
         Value::from_nodes(&self.0)
     }
     /// Creates an empty tape with a null element in it
@@ -90,10 +90,12 @@ where
     'input: 'tape;
 
 impl<'tape, 'input> Value<'tape, 'input> {
-    pub(crate) fn from_nodes(nodes: &'tape [Node<'input>]) -> Self {
+    pub(crate) fn from_nodes(nodes: &'tape [Node<'input>]) -> crate::Result<Self> {
         // Reading a value starts at the first node without checking that there is one.
-        assert!(!nodes.is_empty(), "empty tape");
-        Self(nodes)
+        if nodes.is_empty() {
+            return Err(crate::Error::generic(crate::ErrorType::Eof));
+        }
+        Ok(Self(nodes))
     }
 }
 

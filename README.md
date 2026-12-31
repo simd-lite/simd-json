@@ -182,7 +182,7 @@ use simd_json;
 
 let mut d = br#"{"the_answer": 42}"#.to_vec();
 let tape = simd_json::to_tape(&mut d).unwrap();
-let value = tape.as_value();
+let value = tape.as_value().unwrap();
 // try_get treats value like an object, returns Ok(Some(_)) because the key is found
 assert!(value.try_get("the_answer").unwrap().unwrap() == 42);
 // returns Ok(None) because the key is not found but value is an object
