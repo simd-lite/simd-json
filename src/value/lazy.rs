@@ -5,38 +5,46 @@
 //!
 //! # Example
 //!
-//! With the default `serde_impl` feature, the `BorrowedValue` returned by
-//! `into_value()` implements `serde::Serialize`. To write to a file, pass
-//! `std::fs::File::create(path)?` as the writer in place of `&mut bytes`.
+//! ```rust
+//! use simd_json::{prelude::*, value::lazy::Value};
+//!
+//! let mut json = br#"{"key": "value", "snot": 42}"#.to_vec();
+//! let tape = simd_json::to_tape( json.as_mut_slice()).unwrap();
+//! let value = tape.as_value();
+//! let mut lazy = Value::from_tape(value);
+//!
+//! assert_eq!(lazy.get("key").unwrap(), "value");
+//!
+//! assert!(lazy.is_tape());
+//! lazy.insert("new", 42);
+//! assert!(lazy.is_value());
+//! assert_eq!(lazy.get("key").unwrap(), "value");
+//! assert_eq!(lazy.get("new").unwrap(), 42);
+//! ```
+//!
+//! # Serializing
+//!
+//! A lazy value implements [`Writable`](crate::prelude::Writable), so it can be
+//! written as it is, whether or not it was mutated. `write` and `write_pp` accept
+//! any [`std::io::Write`], such as a [`std::fs::File`].
 //!
 //! ```rust
 //! use simd_json::{prelude::*, value::lazy::Value};
 //!
-//! let mut json = br#"{"$schema": "config.schema.json", "setting": 1}"#.to_vec();
+//! let mut json = br#"{"$schema":"config.schema.json","setting":1}"#.to_vec();
 //! let tape = simd_json::to_tape(json.as_mut_slice()).unwrap();
 //! let mut lazy = Value::from_tape(tape.as_value());
 //!
-//! assert_eq!(lazy.get("setting").unwrap(), 1);
+//! assert_eq!(lazy.encode(), r#"{"$schema":"config.schema.json","setting":1}"#);
 //! assert!(lazy.is_tape());
+//!
 //! lazy.insert("setting", 2).unwrap();
-//! assert!(lazy.is_value());
-//! let root = lazy.into_value();
+//! let mut out = Vec::new();
+//! lazy.write_pp(&mut out).unwrap();
 //!
-//! #[cfg(feature = "serde_impl")]
-//! {
-//!     use serde::Serialize;
-//!     use serde_json::{ser::PrettyFormatter, Serializer};
-//!
-//!     let mut bytes = Vec::new();
-//!     let formatter = PrettyFormatter::with_indent(b"    ");
-//!     let mut serializer = Serializer::with_formatter(&mut bytes, formatter);
-//!     root.serialize(&mut serializer).unwrap();
-//!
-//!     let parsed: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-//!     assert_eq!(parsed, serde_json::json!({"$schema": "config.schema.json", "setting": 2}));
-//!     let output = std::str::from_utf8(&bytes).unwrap();
-//!     assert_eq!(output.lines().filter(|line| line.starts_with("    \"")).count(), 2);
-//! }
+//! let written = simd_json::to_borrowed_value(&mut out).unwrap();
+//! assert_eq!(written.get_str("$schema"), Some("config.schema.json"));
+//! assert_eq!(written.get_i32("setting"), Some(2));
 //! ```
 
 use crate::{borrowed, tape};
