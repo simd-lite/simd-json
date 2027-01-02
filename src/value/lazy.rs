@@ -21,6 +21,31 @@
 //! assert_eq!(lazy.get("key").unwrap(), "value");
 //! assert_eq!(lazy.get("new").unwrap(), 42);
 //! ```
+//!
+//! # Serializing
+//!
+//! A lazy value implements [`Writable`](crate::prelude::Writable), so it can be
+//! written as it is, whether or not it was mutated. `write` and `write_pp` accept
+//! any [`std::io::Write`], such as a [`std::fs::File`].
+//!
+//! ```rust
+//! use simd_json::{prelude::*, value::lazy::Value};
+//!
+//! let mut json = br#"{"$schema":"config.schema.json","setting":1}"#.to_vec();
+//! let tape = simd_json::to_tape(json.as_mut_slice()).unwrap();
+//! let mut lazy = Value::from_tape(tape.as_value());
+//!
+//! assert_eq!(lazy.encode(), r#"{"$schema":"config.schema.json","setting":1}"#);
+//! assert!(lazy.is_tape());
+//!
+//! lazy.insert("setting", 2).unwrap();
+//! let mut out = Vec::new();
+//! lazy.write_pp(&mut out).unwrap();
+//!
+//! let written = simd_json::to_borrowed_value(&mut out).unwrap();
+//! assert_eq!(written.get_str("$schema"), Some("config.schema.json"));
+//! assert_eq!(written.get_i32("setting"), Some(2));
+//! ```
 
 use crate::{borrowed, tape};
 use std::borrow::Cow;
