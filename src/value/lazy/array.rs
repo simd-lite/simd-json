@@ -77,7 +77,7 @@ mod test {
     fn get_ints() -> crate::Result<()> {
         let mut input = b"[1,2,3,4]".to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let a = v.as_array().expect("is an array");
         assert_eq!(a.get(0).and_then(|v| v.as_u64()), Some(1));
         assert_eq!(a.get(1).and_then(|v| v.as_u64()), Some(2));
@@ -91,7 +91,7 @@ mod test {
     fn get_nested() -> crate::Result<()> {
         let mut input = b"[1,[2,3],4]".to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let a = v.as_array().expect("is an array");
         assert_eq!(a.get(0).and_then(|v| v.as_u64()), Some(1));
         let a1 = a.get(1).expect("has first element");
@@ -107,7 +107,7 @@ mod test {
     fn iter() -> crate::Result<()> {
         let mut input = b"[1,2,3,4]".to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let a = v.as_array().expect("is an array");
         let v = a
             .iter()
@@ -122,7 +122,7 @@ mod test {
     fn iter_container() -> crate::Result<()> {
         let mut input = b"[1,[2,3],4]".to_vec();
         let t = to_tape(input.as_mut_slice())?;
-        let v = t.as_value();
+        let v = t.as_value().unwrap();
         let a = v.as_array().expect("is an array");
         let v = a.iter().map(|v| v.as_u8()).collect::<Vec<_>>();
 

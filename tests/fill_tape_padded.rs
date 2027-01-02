@@ -45,7 +45,7 @@ fn parse_rows(rows: &[&[u8]]) -> Vec<String> {
         let mut tape = Tape::null();
         let res = fill_tape_padded(padded, row_len, &mut buffers, &mut tape);
         out.push(match res {
-            Ok(()) => format!("{:?}", tape.0),
+            Ok(()) => format!("{:?}", tape.as_nodes()),
             Err(e) => format!("ERR {e:?}"),
         });
     }
@@ -59,7 +59,7 @@ fn parse_reference(doc: &[u8]) -> String {
     let mut buffers = Buffers::new(256);
     let mut tape = Tape::null();
     match fill_tape(&mut buf, &mut buffers, &mut tape) {
-        Ok(()) => format!("{:?}", tape.0),
+        Ok(()) => format!("{:?}", tape.as_nodes()),
         Err(e) => format!("ERR {e:?}"),
     }
 }
@@ -284,20 +284,23 @@ fn padded_tape_allocation_survives_typed_success_and_failure() {
     use simd_json::Deserializer;
 
     let mut buffers = Buffers::new(256);
-    let mut tape = Tape::null();
-    tape.0.reserve(16);
-    let allocation = tape.0.as_ptr();
-    let capacity = tape.0.capacity();
+    let nodes = Vec::with_capacity(16);
+    let allocation = nodes.as_ptr();
+    let capacity = nodes.capacity();
+    // SAFETY: the tape is empty.
+    let mut tape = unsafe { Tape::from_nodes(nodes) };
     let mut input = br#"{"content":"first\nmessage"}"#.to_vec();
     let len = input.len();
     input.resize(len + INPUT_PADDING, PAD);
     fill_tape_padded(&mut input, len, &mut buffers, &mut tape).unwrap();
     let mut deserializer = Deserializer::from_tape(tape);
     let message = Message::deserialize(&mut deserializer).unwrap();
-    let mut tape = deserializer.into_tape().reset();
-    assert_eq!(tape.0.as_ptr(), allocation);
-    assert_eq!(tape.0.capacity(), capacity);
-    assert!(tape.0.is_empty());
+    let nodes = deserializer.into_tape().reset().into_nodes();
+    assert_eq!(nodes.as_ptr(), allocation);
+    assert_eq!(nodes.capacity(), capacity);
+    assert!(nodes.is_empty());
+    // SAFETY: the tape is empty.
+    let mut tape = unsafe { Tape::from_nodes(nodes) };
 
     let mut other = br#"{"content":"second","extra":true}"#.to_vec();
     let len = other.len();
@@ -305,10 +308,10 @@ fn padded_tape_allocation_survives_typed_success_and_failure() {
     fill_tape_padded(&mut other, len, &mut buffers, &mut tape).unwrap();
     let mut deserializer = Deserializer::from_tape(tape);
     assert!(Message::deserialize(&mut deserializer).is_err());
-    let tape = deserializer.into_tape().reset();
-    assert_eq!(tape.0.as_ptr(), allocation);
-    assert_eq!(tape.0.capacity(), capacity);
-    assert!(tape.0.is_empty());
+    let nodes = deserializer.into_tape().reset().into_nodes();
+    assert_eq!(nodes.as_ptr(), allocation);
+    assert_eq!(nodes.capacity(), capacity);
+    assert!(nodes.is_empty());
     assert_eq!(message.content, "first\nmessage");
 }
 
