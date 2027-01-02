@@ -57,6 +57,15 @@ pub(crate) fn parse_integer_key<T: std::str::FromStr>(key: &str) -> Option<T> {
     }
 }
 
+/// Parses a boolean map key, written as `true` or `false` like in serde_json.
+pub(crate) fn parse_bool_key(key: &str) -> Option<bool> {
+    match key {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
+}
+
 /// parses a byte slice using a serde deserializer.
 /// note that the slice will be rewritten in the process.
 ///
@@ -937,7 +946,6 @@ mod test {
     fn maps() {
         let key_error = Err(Error::generic(ErrorType::KeyMustBeAString));
         assert_eq!(crate::to_string(&hashmap! {b"1234" => 3_i8}), key_error);
-        assert_eq!(crate::to_string(&hashmap! {true => 3_i8}), key_error);
         assert_eq!(
             crate::to_string(&hashmap! {[3_u8, 4_u8] => 3_i8}),
             key_error
@@ -1005,6 +1013,8 @@ mod test {
         );
 
         ser_deser_map!('c' => 3_i8, HashMap<char, i8>);
+        ser_deser_map!(true => 3_i8, HashMap<bool, i8>);
+        ser_deser_map!(false => 3_i8, HashMap<bool, i8>);
         ser_deser_map!(3_i8 => 3_i8, HashMap<i8, i8>);
         ser_deser_map!(3_i16 => 3_i8, HashMap<i16, i8>);
         ser_deser_map!(3_i32 => 3_i8, HashMap<i32, i8>);
@@ -1017,5 +1027,24 @@ mod test {
         ser_deser_map!(3_u128 => 3_i8, HashMap<u128, i8>);
         ser_deser_map!(NewTypeStruct(1) => 3_i8, HashMap<NewTypeStruct, i8>);
         ser_deser_map!(E::UnitVariant => 3_i8, HashMap<E, i8>);
+
+        // Boolean keys also work pretty-printed and through a Value, and
+        // only `true`/`false` are accepted as boolean keys.
+        let input = hashmap! {true => 3_i8};
+        assert_eq!(
+            crate::to_string_pretty(&input).unwrap(),
+            serde_json::to_string_pretty(&input).unwrap()
+        );
+        let mut bytes = br#"{"true":3,"false":4}"#.to_vec();
+        let value = crate::to_owned_value(&mut bytes).unwrap();
+        assert_eq!(
+            std::collections::HashMap::<bool, i8>::deserialize(value).unwrap(),
+            std::collections::HashMap::from([(true, 3), (false, 4)])
+        );
+        let mut bytes = br#"{"yes":3}"#.to_vec();
+        assert_eq!(
+            crate::from_slice::<std::collections::HashMap<bool, i8>>(&mut bytes),
+            Err(Error::new(0, None, ErrorType::ExpectedBoolean))
+        );
     }
 }

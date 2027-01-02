@@ -424,8 +424,8 @@ impl<'se> serde_ext::Serializer for MapKeySerializer<'se> {
         value.serialize(self)
     }
 
-    fn serialize_bool(self, _value: bool) -> Result<Self::Ok> {
-        Err(key_must_be_a_string())
+    fn serialize_bool(self, value: bool) -> Result<Self::Ok> {
+        Ok(Cow::from(if value { "true" } else { "false" }))
     }
 
     fn serialize_i8(self, value: i8) -> Result<Self::Ok> {

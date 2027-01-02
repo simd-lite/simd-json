@@ -97,8 +97,21 @@ impl<'de> serde::Deserializer<'de> for MapKeyDeserializer<'de> {
             .deserialize_enum(name, variants, visitor)
     }
 
+    fn deserialize_bool<V>(self, visitor: V) -> Result<V::Value, Self::Error>
+    where
+        V: Visitor<'de>,
+    {
+        match crate::serde::parse_bool_key(&self.key) {
+            Some(value) => visitor.visit_bool(value),
+            None => Err(de::Error::invalid_type(
+                Unexpected::Str(&self.key),
+                &"a boolean",
+            )),
+        }
+    }
+
     forward_to_deserialize_any! {
-        bool f32 f64 char str string bytes byte_buf unit unit_struct seq tuple
+        f32 f64 char str string bytes byte_buf unit unit_struct seq tuple
         tuple_struct map struct identifier ignored_any
     }
 }

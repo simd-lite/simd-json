@@ -274,8 +274,8 @@ where
     type SerializeStruct = ser::Impossible<(), Error>;
     type SerializeStructVariant = ser::Impossible<(), Error>;
 
-    fn serialize_bool(self, _value: bool) -> Result<(), Self::Error> {
-        Err(key_must_be_a_string())
+    fn serialize_bool(self, value: bool) -> Result<(), Self::Error> {
+        iomap!(self.s.write(if value { b"\"true\"" } else { b"\"false\"" }))
     }
 
     fn serialize_i8(self, v: i8) -> Result<Self::Ok, Self::Error> {

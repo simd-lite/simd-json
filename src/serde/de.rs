@@ -604,8 +604,22 @@ impl<'de> de::Deserializer<'de> for MapKey<'de, '_> {
         self.de.deserialize_bytes(visitor)
     }
 
+    #[cfg_attr(not(feature = "no-inline"), inline)]
+    fn deserialize_bool<V>(self, visitor: V) -> Result<V::Value>
+    where
+        V: de::Visitor<'de>,
+    {
+        match stry!(self.de.next()) {
+            Node::String(s) => visitor.visit_bool(
+                crate::serde::parse_bool_key(s)
+                    .ok_or_else(|| Deserializer::error(ErrorType::ExpectedBoolean))?,
+            ),
+            _ => Err(Deserializer::error(ErrorType::ExpectedString)),
+        }
+    }
+
     forward_to_deserialize_any! {
-        bool f32 f64 char str string unit unit_struct seq tuple tuple_struct map
+        f32 f64 char str string unit unit_struct seq tuple tuple_struct map
         struct identifier ignored_any
     }
 }
