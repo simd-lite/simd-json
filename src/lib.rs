@@ -607,6 +607,50 @@ impl<'de> Deserializer<'de> {
         }
     }
 
+    /// Handle short unescaped strings before calling the selected parser.
+    ///
+    /// # Safety
+    ///
+    /// `idx` must point to an opening quote in the validated, padded input.
+    /// The arguments must satisfy the selected parser's safety requirements.
+    #[cfg_attr(not(feature = "no-inline"), inline)]
+    #[cfg(all(
+        feature = "runtime-detection",
+        any(target_arch = "x86_64", target_arch = "x86"),
+    ))]
+    unsafe fn parse_str_with(
+        parse_str_fn: ParseStrFn,
+        input: SillyWrapper<'de>,
+        data: InputView,
+        buffer: &mut [MaybeUninit<u8>],
+        idx: usize,
+    ) -> Result<&'de str> {
+        #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
+        unsafe {
+            use std::arch::x86_64::{
+                _mm_cmpeq_epi8, _mm_loadu_si128, _mm_movemask_epi8, _mm_set1_epi8,
+            };
+
+            // SAFETY: Both input paths provide 64 bytes of padding. Stage 1 validated
+            // UTF-8 and checked that the string is closed.
+            let lo = _mm_loadu_si128(data.ptr.add(idx + 1).cast());
+            let hi = _mm_loadu_si128(data.ptr.add(idx + 17).cast());
+            let mask = |byte| {
+                let c = _mm_set1_epi8(byte);
+                let low = _mm_movemask_epi8(_mm_cmpeq_epi8(lo, c)).cast_unsigned();
+                low | (_mm_movemask_epi8(_mm_cmpeq_epi8(hi, c)).cast_unsigned() << 16)
+            };
+            let quotes = mask(b'"'.cast_signed());
+            // Keep only quotes before the first backslash (all quotes if there is none).
+            if quotes & mask(b'\\'.cast_signed()).wrapping_sub(1) != 0 {
+                let len = quotes.trailing_zeros() as usize;
+                let bytes = std::slice::from_raw_parts(input.input.add(idx + 1), len);
+                return Ok(std::str::from_utf8_unchecked(bytes));
+            }
+        }
+        unsafe { parse_str_fn(input, data, buffer, idx) }
+    }
+
     #[cfg_attr(not(feature = "no-inline"), inline)]
     #[cfg(all(
         feature = "runtime-detection",

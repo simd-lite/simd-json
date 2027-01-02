@@ -219,7 +219,13 @@ impl<'de> Deserializer<'de> {
                     any(target_arch = "x86_64", target_arch = "x86"),
                 ))]
                 let s = s2try!(unsafe {
-                    parse_str_fn(crate::SillyWrapper::from(input_ptr), input2, buffer, idx)
+                    Self::parse_str_with(
+                        parse_str_fn,
+                        crate::SillyWrapper::from(input_ptr),
+                        input2,
+                        buffer,
+                        idx,
+                    )
                 });
                 #[cfg(not(all(
                     feature = "runtime-detection",
@@ -749,6 +755,18 @@ mod test {
             crate::serde::from_slice::<bool>(&mut br#"{"0":new}"#.to_vec()),
             Err(Error::new_c(5, 'n', ErrorType::ExpectedNull))
         );
+    }
+
+    #[test]
+    fn string_boundaries() -> Result<()> {
+        for len in [0, 15, 16, 31, 32] {
+            let prefix = "a".repeat(len);
+            let mut input = format!(r#"["{prefix}","{prefix}\n"]"#).into_bytes();
+            let tape = crate::to_tape(&mut input)?;
+            assert_eq!(tape.0[1], Node::String(&prefix));
+            assert_eq!(tape.0[2], Node::String(&format!("{prefix}\n")));
+        }
+        Ok(())
     }
 
     #[test]
