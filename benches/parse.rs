@@ -28,6 +28,11 @@ fn to_owned_value(data: &mut [u8]) -> simd_json::OwnedValue {
     simd_json::to_owned_value(data).unwrap()
 }
 
+#[cfg(all(feature = "bench-serde", feature = "serde_impl"))]
+fn simd_json_serde_from_slice(data: &mut [u8]) -> serde_json::Value {
+    simd_json::serde::from_slice(data).unwrap()
+}
+
 #[cfg(feature = "bench-serde")]
 fn serde_from_slice(data: &[u8]) -> serde_json::Value {
     serde_json::from_slice(data).unwrap()
@@ -77,6 +82,15 @@ macro_rules! bench_file {
                 b.iter_batched_ref(
                     || data.clone(),
                     |bytes| to_owned_value(bytes),
+                    BatchSize::SmallInput,
+                )
+            });
+
+            #[cfg(all(feature = "bench-serde", feature = "serde_impl"))]
+            group.bench_with_input("simd_json::serde::from_slice", &vec, |b, data| {
+                b.iter_batched_ref(
+                    || data.clone(),
+                    |bytes| simd_json_serde_from_slice(bytes),
                     BatchSize::SmallInput,
                 )
             });
